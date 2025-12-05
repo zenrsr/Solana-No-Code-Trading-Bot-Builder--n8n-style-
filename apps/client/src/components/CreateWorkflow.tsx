@@ -13,7 +13,7 @@ import type { PriceTriggerMetadata, TimerTriggerMetadata, TradingMetadata } from
 export type TriggerType = "trigger" | "action";
 export type NodeKind = "price-trigger" | "timer" | "hyperliquid" | "backpack" | "lighter";
 
-const nodeTypes = {
+export const nodeTypes = {
     "price-trigger": Price,
     "timer": Timer,
     "hyperliquid": Hyperliquid,

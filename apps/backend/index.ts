@@ -94,8 +94,17 @@ app.post("/workflow", authMiddleware, async (req, res) => {
 })
 
 app.put("/workflow/:workflowId", authMiddleware, async (req, res) => {
+    const userId = req.userId!;
+    const parsedBody = createWorkflowSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+        return res.status(400).json({ error: parsedBody.error });
+    }
     try {
-        const workflow = await WorkflowModel.findOneAndUpdate({ _id: req.params.workflowId })
+        const workflow = await WorkflowModel.findOneAndUpdate(
+            { _id: req.params.workflowId, userId },
+            { nodes: parsedBody.data.nodes, edges: parsedBody.data.edges },
+            { new: true }
+        );
         if (!workflow) {
             return res.status(404).json({ error: `Workflow not found` });
         }

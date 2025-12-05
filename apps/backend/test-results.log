@@ -1,0 +1,58 @@
+[0;34m======================================[0m
+[0;34m  API ENDPOINT TESTING SUITE[0m
+[0;34m======================================[0m
+
+
+[1;33m[TEST 1] GET /nodes - Fetch all available nodes[0m
+[0;32m✓ PASS[0m: GET /nodes returned 200
+Response: {"title":"Timer","type":"TRIGGER"}
+{"title":"Lighter Exchange","type":"ACTION"}
+
+[1;33m[TEST 2] POST /signup - Create new test user[0m
+[0;32m✓ PASS[0m: POST /signup created user successfully
+Token: eyJhbGciOiJIUzI1NiIs...
+UserId: 6931bf71c8c9f97f0f21a13b
+
+[1;33m[TEST 3] POST /signup - Try duplicate username (should fail)[0m
+[0;32m✓ PASS[0m: POST /signup correctly rejected duplicate username
+
+[1;33m[TEST 4] POST /signup - Invalid data (password too short)[0m
+[0;32m✓ PASS[0m: POST /signup correctly validated password length
+
+[1;33m[TEST 5] POST /signin - Login with valid credentials[0m
+[0;32m✓ PASS[0m: POST /signin successful
+Token: eyJhbGciOiJIUzI1NiIs...
+
+[1;33m[TEST 6] POST /signin - Invalid password (should fail)[0m
+[0;32m✓ PASS[0m: POST /signin correctly rejected invalid password
+
+[1;33m[TEST 7] POST /workflow - Without auth token (should fail)[0m
+[0;32m✓ PASS[0m: POST /workflow correctly required authentication
+
+[1;33m[TEST 8] POST /workflow - Create workflow with auth[0m
+[0;31m✗ FAIL[0m: POST /workflow failed with code 400
+Response: {"error":{"name":"ZodError","message":"[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"nodes\",\n      0,\n      \"type\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  },\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"action\",\n      \"trigger\"\n    ],\n    \"path\": [\n      \"nodes\",\n      0,\n      \"data\",\n      \"kind\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"action\\\"|\\\"trigger\\\"\"\n  }\n]"}}
+
+[1;33m[TEST 9] GET /workflows - Fetch all user workflows[0m
+[0;31m✗ FAIL[0m: GET /workflows failed with code 404
+
+[1;33m[TEST 10] GET /workflow/:workflowId - Fetch specific workflow[0m
+[0;31m✗ FAIL[0m: GET /workflow/:workflowId - No workflow ID available
+
+[1;33m[TEST 11] GET /workflow/:workflowId - Without auth (should fail)[0m
+[0;31m✗ FAIL[0m: GET /workflow/:workflowId - No workflow ID available
+
+[1;33m[TEST 12] PUT /workflow/:workflowId - Update workflow[0m
+[0;31m✗ FAIL[0m: PUT /workflow/:workflowId - No workflow ID available
+
+[1;33m[TEST 13] GET /workflow/executions/:workflowId - Fetch executions[0m
+[0;31m✗ FAIL[0m: GET /workflow/executions/:workflowId - No workflow ID available
+
+[0;34m======================================[0m
+[0;34m  TEST SUMMARY[0m
+[0;34m======================================[0m
+[0;32mPassed: 7[0m
+[0;31mFailed: 6[0m
+[0;34mTotal: 13[0m
+
+[0;31m⚠️  Some tests failed[0m

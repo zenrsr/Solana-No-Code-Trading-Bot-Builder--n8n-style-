@@ -44,7 +44,7 @@ api.interceptors.request.use((config: any) => {
     const token = getAuthToken();
     if (token) {
         config.headers = config.headers ?? {};
-        (config.headers as any).Authorization = token;
+        (config.headers as any).Authorization = `Bearer ${token}`;
     }
     return config;
 });
@@ -89,4 +89,13 @@ export async function apiListExecutions(workflowId: string): Promise<any[]> {
 export async function apiGetNodes(): Promise<any[]> {
     const res = await api.get<any[]>(`/nodes`);
     return res.data;
+}
+
+export async function apiDeleteWorkflow(workflowId: string): Promise<void> {
+    await api.delete(`/workflow/${workflowId}`);
+}
+
+export function logout() {
+    setAuthToken(null);
+    window.location.href = '/';
 }

@@ -52,6 +52,9 @@ const WorkflowNodesSchema = new Schema({
         type: String,
         required: true
     },
+    type: {
+        type: String,  // Node type like 'timer', 'lighter', 'price-trigger', etc.
+    },
     position: positionSchema,
     credentials: Schema.Types.Mixed,
     nodeId: {

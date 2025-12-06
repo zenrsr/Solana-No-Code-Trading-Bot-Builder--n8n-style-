@@ -1,4 +1,5 @@
 import express from 'express';
+import cors from 'cors';
 import { ExecutionModel, NodeModel, UserModel, WorkflowModel } from 'db/db';
 import { createWorkflowSchema, signinSchema, signupSchema } from 'common/types';
 import mongoose from 'mongoose';
@@ -7,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import { authMiddleware } from './middleware';
 
 const app = express();
+app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173', credentials: true }));
 app.use(express.json());
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
@@ -123,7 +125,10 @@ app.get("/workflow/:workflowId", authMiddleware, async (req, res) => {
 })
 
 app.get("/workflow/executions/:workflowId", authMiddleware, async (req, res) => {
-    // TODO: Add userId check
+    const workflow = await WorkflowModel.findOne({ _id: req.params.workflowId, userId: req.userId });
+    if (!workflow) {
+        return res.status(404).json({ error: "Workflow not found" });
+    }
     const executions = await ExecutionModel.find({ workflowId: req.params.workflowId });
     return res.status(200).json(executions);
 })
@@ -136,6 +141,24 @@ app.get("/nodes", async (req, res) => {
 app.get("/workflows", authMiddleware, async (req, res) => {
     const workflows = await WorkflowModel.find({ userId: req.userId });
     return res.status(200).json(workflows);
+})
+
+app.delete("/workflow/:workflowId", authMiddleware, async (req, res) => {
+    const userId = req.userId!;
+    try {
+        const workflow = await WorkflowModel.findOneAndDelete({
+            _id: req.params.workflowId,
+            userId
+        });
+        if (!workflow) {
+            return res.status(404).json({ error: "Workflow not found" });
+        }
+        // Also delete associated executions
+        await ExecutionModel.deleteMany({ workflowId: req.params.workflowId });
+        return res.status(200).json({ message: "Workflow deleted successfully" });
+    } catch (error) {
+        return res.status(500).json({ error: `Failed to delete workflow: ${error}` });
+    }
 })
 
 app.listen(3000, () => {

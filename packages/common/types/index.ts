@@ -19,6 +19,7 @@ export const createWorkflowSchema = z.object({
         }),
         credentials: z.any(),
         id: z.string(),
+        type: z.string().optional(),  // Node type like 'timer', 'lighter', etc.
         position: z.object({
             x: z.number(),
             y: z.number()
@@ -40,6 +41,7 @@ export const updateWorkflowSchema = z.object({
         }),
         credentials: z.any(),
         id: z.string(),
+        type: z.string().optional(),  // Node type like 'timer', 'lighter', etc.
         position: z.object({
             x: z.number(),
             y: z.number()

@@ -1,4 +1,7 @@
 import { config, getLighterUrl } from "../../config";
+import { createLogger } from "../../utils/logger";
+
+const logger = createLogger('Lighter');
 
 export const MARKETS = {
     "BTC": {
@@ -18,9 +21,6 @@ export const MARKETS = {
     }
 }
 
-// Python signer service URL
-const SIGNER_SERVICE_URL = process.env.LIGHTER_SIGNER_URL || 'http://localhost:5001';
-
 // Order types from Lighter SDK
 const ORDER_TYPE_LIMIT = 0;
 const ORDER_TYPE_MARKET = 1;
@@ -29,23 +29,53 @@ const ORDER_TYPE_MARKET = 1;
 const TIME_IN_FORCE_IOC = 0;  // Immediate or Cancel - used for market orders
 const TIME_IN_FORCE_GTT = 1;  // Good Till Time
 
+async function checkSignerHealth(): Promise<boolean> {
+    try {
+        const response = await fetch(`${config.LIGHTER_SIGNER_URL}/health`, {
+            method: 'GET',
+            signal: AbortSignal.timeout(5000)  // 5 second timeout
+        });
+        return response.ok;
+    } catch (error) {
+        logger.warn('Signer health check failed', { url: config.LIGHTER_SIGNER_URL, error: String(error) });
+        return false;
+    }
+}
+
 export async function executeLighter(
     asset: "SOL" | "BTC" | "ETH",
     qty: number,
     type: "LONG" | "SHORT",
     API_KEY: string,
-    ACCOUNT_INDEX: number = 270,  // User's account index from testnet
-    API_KEY_INDEX: number = 2     // User's API key index
+    ACCOUNT_INDEX: number,
+    API_KEY_INDEX: number
 ): Promise<{ success: boolean; orderResult?: any; error?: string }> {
     const baseUrl = getLighterUrl();
-    console.log(`[Lighter] Executing ${type} order for ${qty} ${asset}`);
-    console.log(`[Lighter] Using ${config.isTestnet ? 'TESTNET' : 'MAINNET'}: ${baseUrl}`);
-    console.log(`[Lighter] Account Index: ${ACCOUNT_INDEX}, API Key Index: ${API_KEY_INDEX}`);
-    console.log(`[Lighter] Private Key provided: ${API_KEY ? `Yes (${API_KEY.length} chars)` : 'NO - MISSING!'}`);
-    console.log(`[Lighter] Using Python Signer Service: ${SIGNER_SERVICE_URL}`);
+    logger.info(`Executing ${type} order for ${qty} ${asset}`, {
+        baseUrl,
+        accountIndex: ACCOUNT_INDEX,
+        apiKeyIndex: API_KEY_INDEX,
+        signerUrl: config.LIGHTER_SIGNER_URL
+    });
 
+    // Validate required credentials
     if (!API_KEY) {
-        return { success: false, error: 'No API key provided' };
+        return { success: false, error: 'No API key provided. Please enter your Lighter private key.' };
+    }
+    if (API_KEY.length !== 80) {
+        return { success: false, error: `Invalid API Key length. Expected 80 characters, got ${API_KEY.length}.` };
+    }
+    if (ACCOUNT_INDEX === undefined || ACCOUNT_INDEX === null || ACCOUNT_INDEX < 0) {
+        return { success: false, error: 'Account Index is required and must be non-negative.' };
+    }
+    if (API_KEY_INDEX === undefined || API_KEY_INDEX === null || API_KEY_INDEX < 0) {
+        return { success: false, error: 'API Key Index is required and must be non-negative.' };
+    }
+
+    // Check signer health before proceeding
+    const isSignerHealthy = await checkSignerHealth();
+    if (!isSignerHealthy) {
+        return { success: false, error: `Lighter signer service unavailable at ${config.LIGHTER_SIGNER_URL}. Please ensure the Python signer is running.` };
     }
 
     try {
@@ -59,15 +89,17 @@ export async function executeLighter(
         // - SELL orders use min price (1) to ensure execution
         const price = isAsk ? 1 : market.maxPrice;
 
-        // Calculate 28-day expiry (seconds since epoch)
-        const orderExpiry = Math.floor(Date.now() / 1000) + (28 * 24 * 60 * 60);
+        // Market orders use IOC (Immediate or Cancel) with expiry = 0
+        const orderExpiry = 0;
 
-        console.log(`[Lighter] Placing ${isAsk ? 'SELL' : 'BUY'} order for ${baseAmount} baseAmount on market ${marketIndex}`);
-        console.log(`[Lighter] Using price: ${price} (${isAsk ? 'min for sell' : 'max for buy'})`);
-        console.log(`[Lighter] Order expiry: ${new Date(orderExpiry * 1000).toISOString()}`);
+        logger.info(`Placing ${isAsk ? 'SELL' : 'BUY'} MARKET order`, {
+            baseAmount,
+            marketIndex,
+            price
+        });
 
         // Call Python signer service
-        const response = await fetch(`${SIGNER_SERVICE_URL}/create-order`, {
+        const response = await fetch(`${config.LIGHTER_SIGNER_URL}/create-order`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -80,27 +112,27 @@ export async function executeLighter(
                 marketIndex,
                 clientOrderIndex: Math.floor(Math.random() * 1000000),
                 baseAmount,
-                price,  // Use market-appropriate price
+                price,
                 isAsk,
                 orderType: ORDER_TYPE_MARKET,
-                timeInForce: TIME_IN_FORCE_GTT,  // Good Till Time - orders stay open until filled or expired
+                timeInForce: TIME_IN_FORCE_IOC,
                 reduceOnly: 0,
                 triggerPrice: 0,
-                orderExpiry  // 28-day expiry
+                orderExpiry
             })
         });
 
         const result = await response.json() as any;
 
         if (!result.success) {
-            console.error(`[Lighter] Order failed:`, result.error);
+            logger.error(`Order failed response from signer`, { error: result.error });
             return { success: false, error: result.error };
         }
 
-        console.log(`[Lighter] Order successful!`, result);
+        logger.info(`Order successful!`, { txHash: result.txResponse?.hash });
         return { success: true, orderResult: result };
     } catch (error: any) {
-        console.error(`[Lighter] Order failed:`, error.message || error);
+        logger.error(`Order execution exception`, { error: error.message || error });
         return { success: false, error: error.message || String(error) };
     }
 }

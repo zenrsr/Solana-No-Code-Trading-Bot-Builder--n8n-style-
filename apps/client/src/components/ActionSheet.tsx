@@ -19,13 +19,17 @@ export type Credentials = {
     API_KEY?: string;
     API_SECRET?: string;
     PRIVATE_KEY?: string;
+    ACCOUNT_INDEX?: number;
+    API_KEY_INDEX?: number;
 }
 
 // Credential requirements per exchange
-const CREDENTIAL_CONFIG: Record<string, { fields: { key: keyof Credentials; label: string; placeholder: string; type?: string }[] }> = {
+const CREDENTIAL_CONFIG: Record<string, { fields: { key: keyof Credentials; label: string; placeholder: string; type?: string; helpText?: string }[] }> = {
     lighter: {
         fields: [
-            { key: 'API_KEY', label: 'API Key', placeholder: 'Enter your Lighter API key' }
+            { key: 'API_KEY', label: 'Private Key', placeholder: 'Your 80-character Lighter private key', type: 'password', helpText: 'Find this in your Lighter account settings' },
+            { key: 'ACCOUNT_INDEX', label: 'Account Index', placeholder: 'e.g., 270', type: 'number', helpText: 'Your unique account number from Lighter portfolio' },
+            { key: 'API_KEY_INDEX', label: 'API Key Index', placeholder: 'e.g., 0, 1, 2', type: 'number', helpText: 'Which API key to use (usually 0 for first key)' }
         ]
     },
     hyperliquid: {
@@ -149,16 +153,24 @@ export function ActionSheet({
                             </p>
 
                             {credentialFields.map((field) => (
-                                <div key={field.key} className="space-y-2">
+                                <div key={field.key} className="space-y-1">
                                     <Label htmlFor={`credential-${field.key}`}>{field.label}</Label>
                                     <Input
                                         id={`credential-${field.key}`}
-                                        type={field.type || 'text'}
-                                        value={credentials[field.key] || ''}
-                                        onChange={(e) => setCredentials({ ...credentials, [field.key]: e.target.value })}
+                                        type={field.type === 'number' ? 'number' : field.type || 'text'}
+                                        value={credentials[field.key] ?? ''}
+                                        onChange={(e) => {
+                                            const value = field.type === 'number'
+                                                ? (e.target.value ? parseInt(e.target.value, 10) : undefined)
+                                                : e.target.value;
+                                            setCredentials({ ...credentials, [field.key]: value });
+                                        }}
                                         className="w-full font-mono text-sm"
                                         placeholder={field.placeholder}
                                     />
+                                    {field.helpText && (
+                                        <p className="text-xs text-muted-foreground">{field.helpText}</p>
+                                    )}
                                 </div>
                             ))}
                         </div>

@@ -161,6 +161,14 @@ app.delete("/workflow/:workflowId", authMiddleware, async (req, res) => {
     }
 })
 
+// Global Error Handler
+app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    console.error('[Backend] Unhandled error:', err);
+    res.status(500).json({
+        error: process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message
+    });
+});
+
 app.listen(3000, () => {
     console.log('Server started on port 3000');
 });

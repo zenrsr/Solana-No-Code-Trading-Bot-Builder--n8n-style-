@@ -148,8 +148,15 @@ async def cancel_order(request):
             "error": str(e)
         }, status=500)
 
+async def on_shutdown(app):
+    """Cleanup on shutdown"""
+    print("[Signer] Shutting down, checking clients...")
+    # Add cleanup logic if exposed by SDK
+    print("[Signer] Shutdown complete")
+
 def create_app():
     app = web.Application()
+    app.on_shutdown.append(on_shutdown)
     app.router.add_get('/health', health)
     app.router.add_post('/create-order', create_order)
     app.router.add_post('/cancel-order', cancel_order)

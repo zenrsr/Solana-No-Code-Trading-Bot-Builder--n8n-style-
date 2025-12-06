@@ -14,32 +14,67 @@ import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 import { SUPPORTED_ACTIONS, SUPPORTED_ASSETS, type TradingMetadata } from "common/types"
 
+// Credential types for each exchange
+export type Credentials = {
+    API_KEY?: string;
+    API_SECRET?: string;
+    PRIVATE_KEY?: string;
+}
 
+// Credential requirements per exchange
+const CREDENTIAL_CONFIG: Record<string, { fields: { key: keyof Credentials; label: string; placeholder: string; type?: string }[] }> = {
+    lighter: {
+        fields: [
+            { key: 'API_KEY', label: 'API Key', placeholder: 'Enter your Lighter API key' }
+        ]
+    },
+    hyperliquid: {
+        fields: [
+            { key: 'PRIVATE_KEY', label: 'Private Key', placeholder: 'Enter your wallet private key', type: 'password' }
+        ]
+    },
+    backpack: {
+        fields: [
+            { key: 'API_KEY', label: 'API Key (Public)', placeholder: 'Base64 encoded public key' },
+            { key: 'API_SECRET', label: 'API Secret (Seed)', placeholder: 'Base64 encoded private key', type: 'password' }
+        ]
+    }
+}
 
-
-export function ActionSheet
-    ({
-        onSelect,
-    }: {
-        onSelect: (kind: NodeKind, metadata: NodeMetadata) => void
-    }) {
+export function ActionSheet({
+    onSelect,
+}: {
+    onSelect: (kind: NodeKind, metadata: NodeMetadata, credentials?: Credentials) => void
+}) {
     const [metadata, setMetadata] = useState<TradingMetadata | {}>({});
+    const [credentials, setCredentials] = useState<Credentials>({});
     const [selectedAction, setSelectedAction] = useState(SUPPORTED_ACTIONS[0].id);
+
+    const credentialFields = CREDENTIAL_CONFIG[selectedAction]?.fields || [];
+
+    const handleSubmit = () => {
+        onSelect(selectedAction as NodeKind, metadata as NodeMetadata, credentials);
+    };
+
     return (
         <Sheet defaultOpen={true}>
-            <SheetContent className="sm:max-w-md">
+            <SheetContent className="sm:max-w-md overflow-y-auto">
                 <SheetHeader>
                     <SheetTitle>Action</SheetTitle>
                     <SheetDescription>
-                        Select the action for your workflow.
+                        Configure the action for your workflow.
                     </SheetDescription>
                 </SheetHeader>
                 <div className="space-y-6 p-4">
+                    {/* Exchange Selection */}
                     <div className="space-y-2">
-                        <Label htmlFor="action-select">Action Type</Label>
-                        <Select value={selectedAction} onValueChange={setSelectedAction}>
+                        <Label htmlFor="action-select">Exchange</Label>
+                        <Select value={selectedAction} onValueChange={(value) => {
+                            setSelectedAction(value);
+                            setCredentials({}); // Reset credentials when changing exchange
+                        }}>
                             <SelectTrigger id="action-select" className="w-full">
-                                <SelectValue placeholder="Select an action" />
+                                <SelectValue placeholder="Select an exchange" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectGroup>
@@ -53,40 +88,43 @@ export function ActionSheet
                         </Select>
                     </div>
 
+                    {/* Trade Configuration */}
                     {(selectedAction === 'lighter' || selectedAction === 'hyperliquid' || selectedAction === 'backpack') && (
                         <div className="space-y-4">
+                            <div className="text-sm font-medium text-muted-foreground">Trade Settings</div>
+
                             <div className="space-y-2">
-                                <Label htmlFor="type-select">Type:</Label>
-                                <Select value={metadata?.type} onValueChange={(value) => setMetadata({ ...metadata, type: value })}>
+                                <Label htmlFor="type-select">Direction</Label>
+                                <Select value={(metadata as any)?.type} onValueChange={(value) => setMetadata({ ...metadata, type: value })}>
                                     <SelectTrigger id="type-select" className="w-full">
-                                        <SelectValue placeholder="Select a type" />
+                                        <SelectValue placeholder="Select direction" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectGroup>
-                                            <SelectItem value="long">LONG</SelectItem>
-                                            <SelectItem value="short">SHORT</SelectItem>
+                                            <SelectItem value="LONG">LONG (Buy)</SelectItem>
+                                            <SelectItem value="SHORT">SHORT (Sell)</SelectItem>
                                         </SelectGroup>
                                     </SelectContent>
                                 </Select>
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="quantity-input">Quantity:</Label>
+                                <Label htmlFor="quantity-input">Quantity</Label>
                                 <Input
                                     id="quantity-input"
                                     type="number"
-                                    value={metadata?.quantity}
-                                    onChange={(e) => setMetadata({ ...metadata, quantity: e.target.value })}
+                                    value={(metadata as any)?.quantity || ''}
+                                    onChange={(e) => setMetadata({ ...metadata, quantity: parseFloat(e.target.value) || 0 })}
                                     className="w-full"
                                     placeholder="Enter quantity"
                                 />
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="symbol-select">Symbol:</Label>
-                                <Select value={metadata?.symbol} onValueChange={(value) => setMetadata({ ...metadata, symbol: value })}>
+                                <Label htmlFor="symbol-select">Symbol</Label>
+                                <Select value={(metadata as any)?.symbol} onValueChange={(value) => setMetadata({ ...metadata, symbol: value })}>
                                     <SelectTrigger id="symbol-select" className="w-full">
-                                        <SelectValue placeholder="Select a symbol" />
+                                        <SelectValue placeholder="Select symbol" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectGroup>
@@ -102,10 +140,33 @@ export function ActionSheet
                         </div>
                     )}
 
+                    {/* Credential Inputs */}
+                    {credentialFields.length > 0 && (
+                        <div className="space-y-4 border-t pt-4">
+                            <div className="text-sm font-medium text-muted-foreground">API Credentials</div>
+                            <p className="text-xs text-muted-foreground">
+                                ⚠️ Testnet credentials recommended for testing
+                            </p>
+
+                            {credentialFields.map((field) => (
+                                <div key={field.key} className="space-y-2">
+                                    <Label htmlFor={`credential-${field.key}`}>{field.label}</Label>
+                                    <Input
+                                        id={`credential-${field.key}`}
+                                        type={field.type || 'text'}
+                                        value={credentials[field.key] || ''}
+                                        onChange={(e) => setCredentials({ ...credentials, [field.key]: e.target.value })}
+                                        className="w-full font-mono text-sm"
+                                        placeholder={field.placeholder}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 <SheetFooter>
-                    <Button type="submit" onClick={() => onSelect(selectedAction, metadata)} className="w-full">
+                    <Button type="submit" onClick={handleSubmit} className="w-full">
                         Create Action
                     </Button>
                 </SheetFooter>

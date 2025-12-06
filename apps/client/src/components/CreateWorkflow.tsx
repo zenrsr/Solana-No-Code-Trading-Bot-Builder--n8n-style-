@@ -33,6 +33,7 @@ interface NodeType {
         label: string
     },
     position: { x: number; y: number },
+    credentials?: Record<string, string>, // API credentials for exchange actions
 }
 
 export type NodeMetadata = TradingMetadata | TimerTriggerMetadata | PriceTriggerMetadata;
@@ -119,7 +120,7 @@ const CreateWorkflow = () => {
                     kind: node.data.kind === 'trigger' ? 'TRIGGER' : 'ACTION',
                     metadata: node.data.metadata
                 },
-                credentials: {},
+                credentials: node.credentials || {},
                 type: node.type
             }));
 
@@ -184,7 +185,7 @@ const CreateWorkflow = () => {
             }])} />}
 
             {/* Action Sheet */}
-            {selectAction && <ActionSheet onSelect={(type, metadata) => {
+            {selectAction && <ActionSheet onSelect={(type, metadata, credentials) => {
                 const nodeId = Math.random().toString()
                 setNodes([...nodes, {
                     id: nodeId,
@@ -194,6 +195,7 @@ const CreateWorkflow = () => {
                         metadata,
                         label: type,
                     },
+                    credentials, // Store credentials in the node
                     position: selectAction.position,
                 }])
                 setEdges([...edges, {
